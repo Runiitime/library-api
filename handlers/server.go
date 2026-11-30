@@ -46,7 +46,7 @@ func (s *HTTPServer) StartServer(port string) error {
 
 	if err := http.ListenAndServe(port, corsHandler(router)); err != nil {
 		if errors.Is(err, http.ErrServerClosed) {
-			log.Println("server closed.")
+			log.Println("server closed")
 			return nil
 		}
 

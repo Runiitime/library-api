@@ -2,7 +2,6 @@ package models
 
 import (
 	"encoding/json"
-	"fmt"
 )
 
 type BookStatusDTO struct {
@@ -17,7 +16,7 @@ func (e *ErrorDTO) String() string {
 	b, err := json.MarshalIndent(e, "", "    ")
 
 	if err != nil {
-		return fmt.Sprintf("")
+		return ""
 	}
 
 	return string(b)
