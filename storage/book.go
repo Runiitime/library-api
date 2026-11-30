@@ -57,6 +57,7 @@ func (b *BookQuery) DeleteBook(ctx context.Context, bookID int) error {
 	tag, err := b.conn.Exec(ctx, q, bookID)
 	if err != nil {
 		log.Println(bookMSG.ErrExec, err)
+		return err
 	}
 
 	if tag.RowsAffected() == 0 {

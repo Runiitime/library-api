@@ -217,6 +217,7 @@ func (h *HTTPHandlers) HandleGetAllBooks(w http.ResponseWriter, r *http.Request)
 
 			if err != nil {
 				models.DoError(err, w, http.StatusInternalServerError)
+				return
 			}
 		}
 
@@ -225,6 +226,7 @@ func (h *HTTPHandlers) HandleGetAllBooks(w http.ResponseWriter, r *http.Request)
 
 			if err != nil {
 				models.DoError(err, w, http.StatusInternalServerError)
+				return
 			}
 		}
 	}
