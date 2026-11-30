@@ -40,13 +40,13 @@ func (h *HTTPHandlers) HandleCreateBook(w http.ResponseWriter, r *http.Request) 
 	decoder := json.NewDecoder(r.Body)
 
 	if err := decoder.Decode(&data); err != nil {
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 
 	id, err := h.queries.CreateBook(r.Context(), data)
 	if err != nil {
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 
@@ -57,13 +57,13 @@ func (h *HTTPHandlers) HandleCreateBook(w http.ResponseWriter, r *http.Request) 
 	b, err := json.MarshalIndent(data, "", "    ")
 
 	if err != nil {
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 
 	w.WriteHeader(http.StatusCreated)
 	if _, err := w.Write(b); err != nil {
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 }
@@ -82,16 +82,16 @@ func (h *HTTPHandlers) HandleDeleteBook(w http.ResponseWriter, r *http.Request) 
 	id, _ := mux.Vars(r)["id"]
 	bookID, err := strconv.Atoi(id)
 	if err != nil {
-		models.DoError(err, w, http.StatusNotFound)
+		h.handleDoError(err, w, http.StatusNotFound)
 		return
 	}
 
 	if err := h.queries.DeleteBook(r.Context(), bookID); err != nil {
 		if errors.Is(err, bookMSG.ErrBookNotFound) {
-			models.DoError(bookMSG.ErrBookNotFound, w, http.StatusNotFound)
+			h.handleDoError(bookMSG.ErrBookNotFound, w, http.StatusNotFound)
 			return
 		}
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 
@@ -116,12 +116,12 @@ func (h *HTTPHandlers) HandleGetBookByID(w http.ResponseWriter, r *http.Request)
 	books, err := h.queries.SelectBooksByID(r.Context(), []int{n})
 
 	if err != nil {
-		models.DoError(err, w)
+		h.handleDoError(err, w)
 		return
 	}
 
 	if len(books) == 0 {
-		models.DoError(bookMSG.ErrBookNotFound, w, http.StatusNotFound)
+		h.handleDoError(bookMSG.ErrBookNotFound, w, http.StatusNotFound)
 		return
 	}
 
@@ -132,7 +132,7 @@ func (h *HTTPHandlers) HandleGetBookByID(w http.ResponseWriter, r *http.Request)
 	}
 
 	if _, err := w.Write(b); err != nil {
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 }
@@ -157,23 +157,23 @@ func (h *HTTPHandlers) HandleChangeCompletedStatus(w http.ResponseWriter, r *htt
 	var status models.BookStatusDTO
 
 	if err := decoder.Decode(&status); err != nil {
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 
 	n, err := strconv.Atoi(id)
 
 	if err != nil {
-		models.DoError(err, w)
+		h.handleDoError(err, w)
 		return
 	}
 
 	if err := h.queries.UpdateBookStatus(r.Context(), n, status.Completed); err != nil {
 		if errors.Is(err, bookMSG.ErrBookNotFound) {
-			models.DoError(bookMSG.ErrBookNotFound, w, http.StatusNotFound)
+			h.handleDoError(bookMSG.ErrBookNotFound, w, http.StatusNotFound)
 			return
 		}
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 
@@ -209,14 +209,14 @@ func (h *HTTPHandlers) HandleGetAllBooks(w http.ResponseWriter, r *http.Request)
 			_, err := strconv.ParseBool(completedParam)
 
 			if err != nil {
-				models.DoError(bookMSG.ErrWrongQueryParamValue, w)
+				h.handleDoError(bookMSG.ErrWrongQueryParamValue, w)
 				return
 			}
 
 			books, err = h.queries.SelectBooksByParams(r.Context(), "completed", completedParam)
 
 			if err != nil {
-				models.DoError(err, w, http.StatusInternalServerError)
+				h.handleDoError(err, w, http.StatusInternalServerError)
 				return
 			}
 		}
@@ -225,26 +225,47 @@ func (h *HTTPHandlers) HandleGetAllBooks(w http.ResponseWriter, r *http.Request)
 			books, err = h.queries.SelectBooksByParams(r.Context(), "author", authorParam)
 
 			if err != nil {
-				models.DoError(err, w, http.StatusInternalServerError)
+				h.handleDoError(err, w, http.StatusInternalServerError)
 				return
 			}
 		}
 	}
 
 	if err != nil {
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 
 	b, err := json.MarshalIndent(books, "", "    ")
 
 	if err != nil {
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 
 	if _, err := w.Write(b); err != nil {
-		models.DoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
+}
+
+/*
+	handleDoError
+
+Params:
+  - error
+  - http.ResponseWriter
+  - (optional) status []int (by default = http.StatusBadRequest)
+
+Log error and sent http.Error with error message and error status
+*/
+func (h *HTTPHandlers) handleDoError(e error, w http.ResponseWriter, status ...int) {
+	httpStatus := http.StatusBadRequest
+	if len(status) > 0 {
+		httpStatus = status[0]
+	}
+
+	errDTO := models.ErrorDTO{Message: e.Error()}
+	log.Println(errDTO)
+	http.Error(w, errDTO.String(), httpStatus)
 }

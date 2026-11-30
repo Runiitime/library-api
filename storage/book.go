@@ -7,19 +7,17 @@ import (
 	bookMSG "library-api/storage/msg"
 	"log"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 type BookQuery struct {
 	tableName string
-	conn      *pgx.Conn
+	storage   *Postgres
 }
 
-func NewBookQuery(tableName string, conn *pgx.Conn) *BookQuery {
+func NewBookQuery(tableName string, storage *Postgres) *BookQuery {
 	return &BookQuery{
 		tableName: tableName,
-		conn:      conn,
+		storage:   storage,
 	}
 }
 
@@ -30,7 +28,7 @@ func (b *BookQuery) CreateBook(ctx context.Context, book models.Book) (int, erro
 	(title, review, author, published, pages, completed, created_at)
 	VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id;`
 
-	err := b.conn.QueryRow(
+	err := b.storage.conn.QueryRow(
 		ctx,
 		q,
 		book.Title,
@@ -54,7 +52,7 @@ func (b *BookQuery) DeleteBook(ctx context.Context, bookID int) error {
 	DELETE FROM ` + b.tableName + `
 	WHERE id=$1
 	`
-	tag, err := b.conn.Exec(ctx, q, bookID)
+	tag, err := b.storage.conn.Exec(ctx, q, bookID)
 	if err != nil {
 		log.Println(bookMSG.ErrExec, err)
 		return err
@@ -73,7 +71,7 @@ func (b *BookQuery) SelectBooksByID(ctx context.Context, ids []int) ([]models.Bo
 	WHERE id = ANY($1)
 	ORDER BY id ASC`
 
-	rows, err := b.conn.Query(ctx, q, ids)
+	rows, err := b.storage.conn.Query(ctx, q, ids)
 	if err != nil {
 		log.Println(bookMSG.ErrQuery, err)
 		return nil, err
@@ -89,7 +87,7 @@ func (b *BookQuery) SelectAllBooks(ctx context.Context) ([]models.Book, error) {
     SELECT id, title, review, published, author, pages, completed, created_at, completed_at
     FROM ` + b.tableName
 
-	rows, err := b.conn.Query(ctx, q)
+	rows, err := b.storage.conn.Query(ctx, q)
 	if err != nil {
 		log.Println(bookMSG.ErrQuery, err)
 		return nil, err
@@ -104,7 +102,7 @@ func (b *BookQuery) SelectBooksByParams(ctx context.Context, field string, value
 	SELECT id, title, review, published, author, pages, completed, created_at, completed_at FROM ` + b.tableName + `
  	WHERE ` + field + `= $1 ORDER BY id ASC`
 
-	rows, err := b.conn.Query(ctx, q, value)
+	rows, err := b.storage.conn.Query(ctx, q, value)
 	if err != nil {
 		log.Println(bookMSG.ErrQuery, err)
 		return nil, err
@@ -120,7 +118,7 @@ func (b *BookQuery) UpdateBookStatus(ctx context.Context, id int, isCompleted bo
 	SET completed=$1, completed_at=$2
 	WHERE id = $3`
 
-	tag, err := b.conn.Exec(
+	tag, err := b.storage.conn.Exec(
 		ctx,
 		q,
 		isCompleted,

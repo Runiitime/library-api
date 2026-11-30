@@ -2,19 +2,26 @@ package storage
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 )
 
-func CreateConnection(ctx context.Context, connStr string) (*pgx.Conn, error) {
-	return pgx.Connect(ctx, connStr)
+type Postgres struct {
+	conn *pgx.Conn
+	ctx  context.Context
 }
 
-func CloseConnection(ctx context.Context, conn *pgx.Conn) {
-	if err := conn.Close(ctx); err != nil {
-		if errors.Is(err, context.Canceled) {
+func NewPostgres(ctx context.Context) *Postgres {
+	return &Postgres{conn: nil, ctx: ctx}
+}
 
-		}
-	}
+func (p *Postgres) CreateConnection(connStr string) error {
+	conn, err := pgx.Connect(p.ctx, connStr)
+	p.conn = conn
+
+	return err
+}
+
+func (p *Postgres) CloseConnection() error {
+	return p.conn.Close(p.ctx)
 }

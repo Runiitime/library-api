@@ -22,20 +22,24 @@ func main() {
 	ctx := context.Context(context.Background())
 	cfg := config.GetConfig()
 
-	conn, err := storage.CreateConnection(ctx, cfg)
+	strPostgres := storage.NewPostgres(ctx)
 
-	bookQuery := storage.NewBookQuery("library", conn)
-	if err != nil {
-		log.Fatalln(err)
+	if err := strPostgres.CreateConnection(cfg); err != nil {
+		log.Fatal(err)
 	}
 
-	log.Println("Connected to database")
+	bookQuery := storage.NewBookQuery("library", strPostgres)
+
+	log.Println("connected to database")
 
 	hdls := handlers.NewHTTPHandlers(bookQuery)
 	server := handlers.NewServer(hdls)
 
-	log.Println("Listening on port 9091")
+	log.Println("listening on port 9091")
 	if err := server.StartServer(":9091"); err != nil {
-		log.Fatalln("Failed to start HTTP server:", err)
+		if err := strPostgres.CloseConnection(); err != nil {
+			log.Fatal("close postgres connection error:", err)
+		}
+		log.Fatalln("failed to start HTTP server:", err)
 	}
 }
