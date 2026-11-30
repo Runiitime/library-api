@@ -1,3 +1,3 @@
 package msg
 
-var BookWasCreated = "The book was created"
+var BookWasCreated = "the book was created"
