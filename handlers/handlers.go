@@ -11,6 +11,9 @@ import (
 	"strconv"
 
 	"github.com/gorilla/mux"
+	"github.com/invopop/validation"
+	"github.com/invopop/validation/is"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type HTTPHandlers struct {
@@ -193,43 +196,35 @@ func (h *HTTPHandlers) HandleChangeCompletedStatus(w http.ResponseWriter, r *htt
 //	@Router       /books [get]
 func (h *HTTPHandlers) HandleGetAllBooks(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	completedParam := query.Get("completed")
-	authorParam := query.Get("author")
+
+	var completedParam pgtype.Bool
+	var authorParam pgtype.Text
+
+	if val := query.Get("completed"); val != "" {
+		b, e := strconv.ParseBool(val)
+		if e != nil {
+			h.handleDoError(bookMSG.ErrWrongQueryParamValue, w, http.StatusInternalServerError)
+			return
+		}
+		completedParam = pgtype.Bool{Valid: true, Bool: b}
+	}
+
+	if val := query.Get("author"); val != "" {
+		e := validation.Validate(val, validation.Required, validation.Length(3, 50), is.UTFLetter)
+		if e != nil {
+			h.handleDoError(bookMSG.ErrWrongQueryParamValue, w, http.StatusInternalServerError)
+			return
+		}
+		authorParam = pgtype.Text{Valid: true, String: val}
+	}
 
 	var books []models.Book
 	var err error
 
-	if len(query) == 0 {
-		books, err = h.queries.SelectAllBooks(r.Context())
-	}
-
-	if len(query) == 1 {
-		if completedParam != "" {
-
-			_, err := strconv.ParseBool(completedParam)
-
-			if err != nil {
-				h.handleDoError(bookMSG.ErrWrongQueryParamValue, w)
-				return
-			}
-
-			books, err = h.queries.SelectBooksByParams(r.Context(), "completed", completedParam)
-
-			if err != nil {
-				h.handleDoError(err, w, http.StatusInternalServerError)
-				return
-			}
-		}
-
-		if authorParam != "" {
-			books, err = h.queries.SelectBooksByParams(r.Context(), "author", authorParam)
-
-			if err != nil {
-				h.handleDoError(err, w, http.StatusInternalServerError)
-				return
-			}
-		}
-	}
+	books, err = h.queries.FilterBooks(r.Context(), storage.Filter{
+		Completed: completedParam,
+		Author:    authorParam,
+	})
 
 	if err != nil {
 		h.handleDoError(err, w, http.StatusInternalServerError)

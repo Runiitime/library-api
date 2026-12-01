@@ -7,11 +7,18 @@ import (
 	bookMSG "library-api/storage/msg"
 	"log"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type BookQuery struct {
 	tableName string
 	storage   *Postgres
+}
+
+type Filter struct {
+	Completed pgtype.Bool
+	Author    pgtype.Text
 }
 
 func NewBookQuery(tableName string, storage *Postgres) *BookQuery {
@@ -82,27 +89,14 @@ func (b *BookQuery) SelectBooksByID(ctx context.Context, ids []int) ([]models.Bo
 	return helpers.ConvertRows(rows)
 }
 
-func (b *BookQuery) SelectAllBooks(ctx context.Context) ([]models.Book, error) {
-	q := `
-    SELECT id, title, review, published, author, pages, completed, created_at, completed_at
-    FROM ` + b.tableName
-
-	rows, err := b.storage.conn.Query(ctx, q)
-	if err != nil {
-		log.Println(bookMSG.ErrQuery, err)
-		return nil, err
-	}
-
-	defer rows.Close()
-	return helpers.ConvertRows(rows)
-}
-
-func (b *BookQuery) SelectBooksByParams(ctx context.Context, field string, value string) ([]models.Book, error) {
+func (b *BookQuery) FilterBooks(ctx context.Context, args Filter) ([]models.Book, error) {
 	q := `
 	SELECT id, title, review, published, author, pages, completed, created_at, completed_at FROM ` + b.tableName + `
- 	WHERE ` + field + `= $1 ORDER BY id ASC`
+ 	WHERE ($1::boolean IS NULL OR completed = $1)
+	AND ($2::text IS NULL OR author = $2)
+	ORDER BY id`
 
-	rows, err := b.storage.conn.Query(ctx, q, value)
+	rows, err := b.storage.conn.Query(ctx, q, args.Completed, args.Author)
 	if err != nil {
 		log.Println(bookMSG.ErrQuery, err)
 		return nil, err
