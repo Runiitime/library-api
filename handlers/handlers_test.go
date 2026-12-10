@@ -29,15 +29,19 @@ type mockBookQuerier struct {
 func (m *mockBookQuerier) CreateBook(ctx context.Context, book models.Book) (int, error) {
 	return m.createBookFn(ctx, book)
 }
+
 func (m *mockBookQuerier) DeleteBook(ctx context.Context, id int) error {
 	return m.deleteBookFn(ctx, id)
 }
+
 func (m *mockBookQuerier) SelectBooksByID(ctx context.Context, ids []int) ([]models.Book, error) {
 	return m.selectBooksByIDFn(ctx, ids)
 }
+
 func (m *mockBookQuerier) UpdateBookStatus(ctx context.Context, id int, completed bool) error {
 	return m.updateBookStatusFn(ctx, id, completed)
 }
+
 func (m *mockBookQuerier) FilterBooks(ctx context.Context, filter storage.Filter) ([]models.Book, error) {
 	return m.filterBooksFn(ctx, filter)
 }
