@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"library-api/models"
@@ -16,8 +17,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type BookQuerier interface {
+	CreateBook(ctx context.Context, book models.Book) (int, error)
+	DeleteBook(ctx context.Context, id int) error
+	SelectBooksByID(ctx context.Context, ids []int) ([]models.Book, error)
+	UpdateBookStatus(ctx context.Context, id int, completed bool) error
+	FilterBooks(ctx context.Context, filter storage.Filter) ([]models.Book, error)
+}
+
 type HTTPHandlers struct {
-	queries *storage.BookQuery
+	queries BookQuerier
 }
 
 func NewHTTPHandlers(queries *storage.BookQuery) *HTTPHandlers {
