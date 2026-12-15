@@ -18,14 +18,21 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 # ---------- runtime ----------
 FROM alpine:3.20
 
-RUN adduser -D -u 10001 app
+RUN apk add --no-cache postgresql-client
 
-USER app
+RUN adduser -D -u 10001 app
 
 WORKDIR /app
 
 COPY --from=builder /out/library-api ./library-api
 
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+USER app
+
 EXPOSE 9091
 
-ENTRYPOINT ["./library-api"]
+ENTRYPOINT ["/entrypoint.sh"]
+
+CMD ["./library-api"]
