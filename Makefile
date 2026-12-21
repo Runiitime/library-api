@@ -4,7 +4,7 @@ ifneq (,$(wildcard ./.env))
 endif
 
 build_dir = ./bin
-binary_name = export
+binary_name = library-api
 main_package_path = ./
 postgres_url="postgres://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=disable"
 
@@ -13,9 +13,8 @@ run:
 
 build:
 	@mkdir -p ${build_dir}
-	GOARCH=amd54 GOOS=linux CGO_ENABLED=0 go build -o ${build_dir}/${binary_name}-linux ${main_package_path}
-	GOARCH=amd54 GOOS=windows CGO_ENABLED=0 go build -o ${build_dir}/${binary_name}-windows.exe ${main_package_path}
-
+	GOARCH=amd64 GOOS=linux CGO_ENABLED=0 go build -o ${build_dir}/${binary_name}-linux ${main_package_path}
+	GOARCH=amd64 GOOS=windows CGO_ENABLED=0 go build -o ${build_dir}/${binary_name}-windows.exe ${main_package_path}
 
 test:
 	go test ./... -count=1 -v

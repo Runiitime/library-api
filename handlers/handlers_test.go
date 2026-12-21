@@ -87,7 +87,7 @@ func TestHandleCreateBook_DecodeError(t *testing.T) {
 
 	h.HandleCreateBook(w, req)
 
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 func TestHandleCreateBook_StorageError(t *testing.T) {
@@ -136,7 +136,7 @@ func TestHandleDeleteBook_InvalidID(t *testing.T) {
 
 	h.HandleDeleteBook(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 func TestHandleDeleteBook_NotFound(t *testing.T) {
@@ -283,7 +283,7 @@ func TestHandleGetAllBooks_InvalidCompleted(t *testing.T) {
 
 	h.HandleGetAllBooks(w, req)
 
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 func TestHandleGetAllBooks_AuthorFilterValid(t *testing.T) {
@@ -316,5 +316,5 @@ func TestHandleGetAllBooks_AuthorFilterInvalid(t *testing.T) {
 
 	h.HandleGetAllBooks(w, req)
 
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
