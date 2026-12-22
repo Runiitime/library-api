@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"fmt"
 	"library-api/models"
 	"library-api/storage/helpers"
 	bookMSG "library-api/storage/msg"
@@ -27,6 +28,10 @@ func NewBookQuery(storage *Postgres) *BookQuery {
 }
 
 func (b *BookQuery) CreateBook(ctx context.Context, book models.Book) (int, error) {
+	if err := helpers.ValidateBook(book); err != nil {
+		return -1, fmt.Errorf("%w: %w", bookMSG.ErrValidation, err)
+	}
+
 	var id int
 	q := `
 	INSERT INTO library
@@ -41,8 +46,8 @@ func (b *BookQuery) CreateBook(ctx context.Context, book models.Book) (int, erro
 		book.Author,
 		book.PublishedYear,
 		book.Pages,
-		book.Completed,
-		book.CreatedAt).Scan(&id)
+		false,
+		time.Now()).Scan(&id)
 
 	if err != nil {
 		log.Println(bookMSG.ErrQueryRow, err)

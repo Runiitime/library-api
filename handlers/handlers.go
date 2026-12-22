@@ -58,6 +58,11 @@ func (h *HTTPHandlers) HandleCreateBook(w http.ResponseWriter, r *http.Request) 
 
 	id, err := h.queries.CreateBook(r.Context(), data)
 	if err != nil {
+		if errors.Is(err, bookMSG.ErrValidation) {
+			h.handleDoError(err, w, http.StatusBadRequest)
+			return
+		}
+
 		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
@@ -86,6 +91,7 @@ func (h *HTTPHandlers) HandleCreateBook(w http.ResponseWriter, r *http.Request) 
 //	@Tags		  book
 //	@Param		  id	path	 int	true	"book ID"	Format(int)
 //	@Success      204  {}  No content
+//	@Failure      400  {object}  models.ErrorDTO
 //	@Failure      404  {object}  models.ErrorDTO
 //	@Failure      500  {object}  models.ErrorDTO
 //	@Router       /books/{id}    [delete]
@@ -93,7 +99,7 @@ func (h *HTTPHandlers) HandleDeleteBook(w http.ResponseWriter, r *http.Request) 
 	id, _ := mux.Vars(r)["id"]
 	bookID, err := strconv.Atoi(id)
 	if err != nil {
-		h.handleDoError(err, w, http.StatusNotFound)
+		h.handleDoError(err, w, http.StatusBadRequest)
 		return
 	}
 
