@@ -28,7 +28,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	bookQuery := storage.NewBookQuery("library", strPostgres)
+	bookQuery := storage.NewBookQuery(strPostgres)
 
 	log.Println("connected to database")
 

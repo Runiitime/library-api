@@ -44,20 +44,25 @@ func NewHTTPHandlers(queries *storage.BookQuery) *HTTPHandlers {
 //	@Produce      json
 //	@Param		  book	body	 models.Book	true	"book info"
 //	@Success      201  {object}  models.Book
+//	@Failure      400  {object}  models.ErrorDTO
 //	@Failure      500  {object}  models.ErrorDTO
 //	@Router       /books [post]
 func (h *HTTPHandlers) HandleCreateBook(w http.ResponseWriter, r *http.Request) {
 	var data models.Book
 
 	decoder := json.NewDecoder(r.Body)
-
 	if err := decoder.Decode(&data); err != nil {
-		h.handleDoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusBadRequest)
 		return
 	}
 
 	id, err := h.queries.CreateBook(r.Context(), data)
 	if err != nil {
+		if errors.Is(err, bookMSG.ErrValidation) {
+			h.handleDoError(err, w, http.StatusBadRequest)
+			return
+		}
+
 		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
@@ -67,7 +72,6 @@ func (h *HTTPHandlers) HandleCreateBook(w http.ResponseWriter, r *http.Request) 
 	log.Println(bookMSG.BookWasCreated)
 
 	b, err := json.MarshalIndent(data, "", "    ")
-
 	if err != nil {
 		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
@@ -87,6 +91,7 @@ func (h *HTTPHandlers) HandleCreateBook(w http.ResponseWriter, r *http.Request) 
 //	@Tags		  book
 //	@Param		  id	path	 int	true	"book ID"	Format(int)
 //	@Success      204  {}  No content
+//	@Failure      400  {object}  models.ErrorDTO
 //	@Failure      404  {object}  models.ErrorDTO
 //	@Failure      500  {object}  models.ErrorDTO
 //	@Router       /books/{id}    [delete]
@@ -94,7 +99,7 @@ func (h *HTTPHandlers) HandleDeleteBook(w http.ResponseWriter, r *http.Request) 
 	id, _ := mux.Vars(r)["id"]
 	bookID, err := strconv.Atoi(id)
 	if err != nil {
-		h.handleDoError(err, w, http.StatusNotFound)
+		h.handleDoError(err, w, http.StatusBadRequest)
 		return
 	}
 
@@ -118,15 +123,20 @@ func (h *HTTPHandlers) HandleDeleteBook(w http.ResponseWriter, r *http.Request) 
 //		@Produce      json
 //	 	@Param 		  id path int true "book ID"	Format(int)
 //		@Success      200  {object}  models.Book
+//		@Failure      400  {object}  models.ErrorDTO
 //		@Failure      404  {object}  models.ErrorDTO
 //		@Failure      500  {object}  models.ErrorDTO
 //		@Router       /books/{id} [get]
 func (h *HTTPHandlers) HandleGetBookByID(w http.ResponseWriter, r *http.Request) {
 	id, _ := mux.Vars(r)["id"]
 
-	n, _ := strconv.Atoi(id)
-	books, err := h.queries.SelectBooksByID(r.Context(), []int{n})
+	n, err := strconv.Atoi(id)
+	if err != nil {
+		h.handleDoError(bookMSG.ErrBookNotFound, w, http.StatusBadRequest)
+		return
+	}
 
+	books, err := h.queries.SelectBooksByID(r.Context(), []int{n})
 	if err != nil {
 		h.handleDoError(err, w)
 		return
@@ -139,7 +149,7 @@ func (h *HTTPHandlers) HandleGetBookByID(w http.ResponseWriter, r *http.Request)
 
 	b, err := json.MarshalIndent(books[0], "", "    ")
 	if err != nil {
-		log.Println(err)
+		h.handleDoError(err, w, http.StatusInternalServerError)
 		return
 	}
 
@@ -158,6 +168,7 @@ func (h *HTTPHandlers) HandleGetBookByID(w http.ResponseWriter, r *http.Request)
 //	@Param 		  id path int true "Book ID"	Format(int)
 //	@Param 		  completed body  models.BookStatusDTO true "completed value"
 //	@Success      204  {}       No content
+//	@Failure      400  {object}  models.ErrorDTO
 //	@Failure      404  {object}  models.ErrorDTO
 //	@Failure      500  {object}  models.ErrorDTO
 //	@Router       /books/{id} [patch]
@@ -167,14 +178,12 @@ func (h *HTTPHandlers) HandleChangeCompletedStatus(w http.ResponseWriter, r *htt
 	decoder := json.NewDecoder(r.Body)
 
 	var status models.BookStatusDTO
-
 	if err := decoder.Decode(&status); err != nil {
-		h.handleDoError(err, w, http.StatusInternalServerError)
+		h.handleDoError(err, w, http.StatusBadRequest)
 		return
 	}
 
 	n, err := strconv.Atoi(id)
-
 	if err != nil {
 		h.handleDoError(err, w)
 		return
@@ -201,6 +210,7 @@ func (h *HTTPHandlers) HandleChangeCompletedStatus(w http.ResponseWriter, r *htt
 //	@Param 		  completed query string    false "string valid"
 //	@Param		  author query	  string	false	"Search books by author"
 //	@Success      200  {array}   []models.Book
+//	@Failure      400  {object}  models.ErrorDTO
 //	@Failure      500  {object}  models.ErrorDTO
 //	@Router       /books [get]
 func (h *HTTPHandlers) HandleGetAllBooks(w http.ResponseWriter, r *http.Request) {
@@ -212,7 +222,7 @@ func (h *HTTPHandlers) HandleGetAllBooks(w http.ResponseWriter, r *http.Request)
 	if val := query.Get("completed"); val != "" {
 		b, e := strconv.ParseBool(val)
 		if e != nil {
-			h.handleDoError(bookMSG.ErrWrongQueryParamValue, w, http.StatusInternalServerError)
+			h.handleDoError(bookMSG.ErrWrongQueryParamValue, w, http.StatusBadRequest)
 			return
 		}
 		completedParam = pgtype.Bool{Valid: true, Bool: b}
@@ -221,7 +231,7 @@ func (h *HTTPHandlers) HandleGetAllBooks(w http.ResponseWriter, r *http.Request)
 	if val := query.Get("author"); val != "" {
 		e := validation.Validate(val, validation.Required, validation.Length(3, 50), is.UTFLetter)
 		if e != nil {
-			h.handleDoError(bookMSG.ErrWrongQueryParamValue, w, http.StatusInternalServerError)
+			h.handleDoError(bookMSG.ErrWrongQueryParamValue, w, http.StatusBadRequest)
 			return
 		}
 		authorParam = pgtype.Text{Valid: true, String: val}
@@ -241,7 +251,6 @@ func (h *HTTPHandlers) HandleGetAllBooks(w http.ResponseWriter, r *http.Request)
 	}
 
 	b, err := json.MarshalIndent(books, "", "    ")
-
 	if err != nil {
 		h.handleDoError(err, w, http.StatusInternalServerError)
 		return

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"library-api/models"
 	"library-api/storage"
+	"library-api/storage/helpers"
 	bookMSG "library-api/storage/msg"
 	"net/http"
 	"net/http/httptest"
@@ -64,8 +65,18 @@ func TestHandleCreateBook_Success(t *testing.T) {
 	}
 	h := newTestHandler(mock)
 
-	body := models.Book{Title: "Test Book", Author: "Author"}
-	jsonBody, _ := json.Marshal(body)
+	book := models.Book{
+		ID:            42,
+		Author:        "Кевин Джей Андерсон",
+		Pages:         384,
+		PublishedYear: "2026",
+		Review:        "",
+		Title:         "Над бездной",
+	}
+
+	helpers.ValidateBook(book)
+
+	jsonBody, _ := json.Marshal(book)
 	req := httptest.NewRequest(http.MethodPost, "/books", bytes.NewReader(jsonBody))
 	w := httptest.NewRecorder()
 
@@ -74,8 +85,7 @@ func TestHandleCreateBook_Success(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code)
 	var resp models.Book
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
-	assert.Equal(t, 42, resp.ID)
-	assert.Equal(t, "Test Book", resp.Title)
+	assert.Equal(t, book, resp)
 }
 
 func TestHandleCreateBook_DecodeError(t *testing.T) {
@@ -87,13 +97,13 @@ func TestHandleCreateBook_DecodeError(t *testing.T) {
 
 	h.HandleCreateBook(w, req)
 
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 func TestHandleCreateBook_StorageError(t *testing.T) {
 	mock := &mockBookQuerier{
 		createBookFn: func(ctx context.Context, book models.Book) (int, error) {
-			return 0, errors.New("db error")
+			return -1, errors.New("db error")
 		},
 	}
 	h := newTestHandler(mock)
@@ -106,6 +116,25 @@ func TestHandleCreateBook_StorageError(t *testing.T) {
 	h.HandleCreateBook(w, req)
 
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func TestHandleCreateBook_ValidationError(t *testing.T) {
+	mock := &mockBookQuerier{
+		createBookFn: func(ctx context.Context, book models.Book) (int, error) {
+			return -1, bookMSG.ErrValidation
+		},
+	}
+	h := newTestHandler(mock)
+
+	err := helpers.ValidateBook(models.Book{})
+
+	jsonBody, _ := json.Marshal(err)
+	req := httptest.NewRequest(http.MethodPost, "/books", bytes.NewReader(jsonBody))
+	w := httptest.NewRecorder()
+
+	h.HandleCreateBook(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 // ---------- HandleDeleteBook ----------
@@ -136,7 +165,7 @@ func TestHandleDeleteBook_InvalidID(t *testing.T) {
 
 	h.HandleDeleteBook(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 func TestHandleDeleteBook_NotFound(t *testing.T) {
@@ -283,7 +312,7 @@ func TestHandleGetAllBooks_InvalidCompleted(t *testing.T) {
 
 	h.HandleGetAllBooks(w, req)
 
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 func TestHandleGetAllBooks_AuthorFilterValid(t *testing.T) {
@@ -316,5 +345,5 @@ func TestHandleGetAllBooks_AuthorFilterInvalid(t *testing.T) {
 
 	h.HandleGetAllBooks(w, req)
 
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }

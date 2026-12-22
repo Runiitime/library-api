@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"fmt"
 	"library-api/models"
 	"library-api/storage/helpers"
 	bookMSG "library-api/storage/msg"
@@ -12,8 +13,7 @@ import (
 )
 
 type BookQuery struct {
-	tableName string
-	storage   *Postgres
+	storage *Postgres
 }
 
 type Filter struct {
@@ -21,17 +21,20 @@ type Filter struct {
 	Author    pgtype.Text
 }
 
-func NewBookQuery(tableName string, storage *Postgres) *BookQuery {
+func NewBookQuery(storage *Postgres) *BookQuery {
 	return &BookQuery{
-		tableName: tableName,
-		storage:   storage,
+		storage: storage,
 	}
 }
 
 func (b *BookQuery) CreateBook(ctx context.Context, book models.Book) (int, error) {
+	if err := helpers.ValidateBook(book); err != nil {
+		return -1, fmt.Errorf("%w: %w", bookMSG.ErrValidation, err)
+	}
+
 	var id int
 	q := `
-	INSERT INTO ` + b.tableName + `
+	INSERT INTO library
 	(title, review, author, published, pages, completed, created_at)
 	VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id;`
 
@@ -43,8 +46,8 @@ func (b *BookQuery) CreateBook(ctx context.Context, book models.Book) (int, erro
 		book.Author,
 		book.PublishedYear,
 		book.Pages,
-		book.Completed,
-		book.CreatedAt).Scan(&id)
+		false,
+		time.Now()).Scan(&id)
 
 	if err != nil {
 		log.Println(bookMSG.ErrQueryRow, err)
@@ -56,7 +59,7 @@ func (b *BookQuery) CreateBook(ctx context.Context, book models.Book) (int, erro
 
 func (b *BookQuery) DeleteBook(ctx context.Context, bookID int) error {
 	q := `
-	DELETE FROM ` + b.tableName + `
+	DELETE FROM library
 	WHERE id=$1
 	`
 	tag, err := b.storage.conn.Exec(ctx, q, bookID)
@@ -74,7 +77,7 @@ func (b *BookQuery) DeleteBook(ctx context.Context, bookID int) error {
 
 func (b *BookQuery) SelectBooksByID(ctx context.Context, ids []int) ([]models.Book, error) {
 	q := `
-	SELECT id, title, review, published, author, pages, completed, created_at, completed_at FROM ` + b.tableName + `
+	SELECT id, title, review, published, author, pages, completed, created_at, completed_at FROM library
 	WHERE id = ANY($1)
 	ORDER BY id ASC`
 
@@ -91,7 +94,7 @@ func (b *BookQuery) SelectBooksByID(ctx context.Context, ids []int) ([]models.Bo
 
 func (b *BookQuery) FilterBooks(ctx context.Context, args Filter) ([]models.Book, error) {
 	q := `
-	SELECT id, title, review, published, author, pages, completed, created_at, completed_at FROM ` + b.tableName + `
+	SELECT id, title, review, published, author, pages, completed, created_at, completed_at FROM library
  	WHERE ($1::boolean IS NULL OR completed = $1)
 	AND ($2::text IS NULL OR author = $2)
 	ORDER BY id`
@@ -108,15 +111,21 @@ func (b *BookQuery) FilterBooks(ctx context.Context, args Filter) ([]models.Book
 
 func (b *BookQuery) UpdateBookStatus(ctx context.Context, id int, isCompleted bool) error {
 	q := `
-	UPDATE ` + b.tableName + `
+	UPDATE library
 	SET completed=$1, completed_at=$2
 	WHERE id = $3`
+
+	var conpletedAt time.Time
+
+	if isCompleted {
+		conpletedAt = time.Now()
+	}
 
 	tag, err := b.storage.conn.Exec(
 		ctx,
 		q,
 		isCompleted,
-		time.Now(),
+		conpletedAt,
 		id,
 	)
 
